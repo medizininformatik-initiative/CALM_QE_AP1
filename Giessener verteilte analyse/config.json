@@ -22,6 +22,7 @@
         "results_dir": "results",
         "asthma_copd_codes_file": "input_files/asthma_copd_codes.json",
         "loinc_codes_file": "input_files/loinc_codes.json",
+        "swisslab_codes_file": "input_files/swisslab_codes.json",
         "atc_codes_file": "input_files/atc_codes.json",
         "icd_codes_file": "input_files/icd_codes.json"
     }

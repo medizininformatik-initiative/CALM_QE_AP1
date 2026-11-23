@@ -72,6 +72,7 @@ If your site uses custom or local codes, add them to the JSON files in the `inpu
 
 - `asthma_copd_codes.json` – ICD codes for cohort selection (Asthma J45, COPD J44)
 - `loinc_codes.json` – LOINC codes for Eosinophils, IgE, and Body Weight
+- `swisslab_codes.json` – Swisslab local codes for Eosinophils and total IgE
 - `atc_codes.json` – ATC codes for inhaled medications
 - `icd_codes.json` – ICD codes for exacerbations
 

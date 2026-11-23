@@ -61,9 +61,13 @@ def load_loinc_codes(filepath, fallback):
 # Load codes
 asthma_copd_file = config["analysis"].get("asthma_copd_codes_file")
 loinc_file = config["analysis"].get("loinc_codes_file")
+swisslab_file = config["analysis"].get("swisslab_codes_file")
 
 condition_codes = load_icd_codes(asthma_copd_file, config["analysis"].get("condition_codes", []))
 observation_codes = load_loinc_codes(loinc_file, config["analysis"].get("observation_codes", []))
+if swisslab_file:
+    swisslab_codes = load_loinc_codes(swisslab_file, [])
+    observation_codes = list(dict.fromkeys(observation_codes + swisslab_codes))
 
 # Resources to download for the analysis
 RESOURCES = {

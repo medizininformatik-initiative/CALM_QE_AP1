@@ -59,23 +59,26 @@ def load_asthma_copd_codes(filepath):
             
     return list(asthma_codes), list(copd_codes), list(exacerbation_codes)
 
-def load_loinc_groups(filepath):
-    """Load LOINC codes from JSON and dynamically categorize them into Eos, IgE, and Weight."""
+def load_loinc_groups(filepath, extra_filepaths=None):
+    """Load LOINC and optional local (e.g. Swisslab) codes from JSON and categorize into Eos, IgE, and Weight."""
     # Default baseline fallbacks
-    eosinophil_loincs = ["26449-9", "711-2", "712-0", "26453-1"]
+    eosinophil_loincs = ["26449-9", "711-2", "712-0"]
     ige_loincs = ["19113-0", "83102-4", "2462-0"]
     weight_loincs = ["29463-7", "3141-9"]
     
-    if filepath and os.path.exists(filepath):
+    filepaths = [filepath] + list(extra_filepaths or [])
+    found_eos = []
+    found_ige = []
+    found_weight = []
+    
+    for fp in filepaths:
+        if not fp or not os.path.exists(fp):
+            continue
         try:
-            with open(filepath, "r", encoding="utf-8") as f:
+            with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
             
             if isinstance(data, dict) and "codes" in data:
-                found_eos = []
-                found_ige = []
-                found_weight = []
-                
                 for item in data["codes"]:
                     code = item.get("code")
                     desc = item.get("description", "").lower()
@@ -100,13 +103,13 @@ def load_loinc_groups(filepath):
                     # Match Body Weight
                     elif "weight" in desc:
                         found_weight.append(code)
-                        
-                # Merge lists, keeping fallbacks as guarantee
-                eosinophil_loincs = list(set(eosinophil_loincs + found_eos))
-                ige_loincs = list(set(ige_loincs + found_ige))
-                weight_loincs = list(set(weight_loincs + found_weight))
         except Exception as e:
-            logging.error(f"Error loading LOINC groups from {filepath}: {e}")
+            logging.error(f"Error loading LOINC groups from {fp}: {e}")
+            
+    # Merge lists, keeping fallbacks as guarantee
+    eosinophil_loincs = list(set(eosinophil_loincs + found_eos))
+    ige_loincs = list(set(ige_loincs + found_ige))
+    weight_loincs = list(set(weight_loincs + found_weight))
             
     return eosinophil_loincs, ige_loincs, weight_loincs
 
@@ -119,9 +122,12 @@ def main():
     # Load configurable code files first so LOINC codes are available for streaming filters
     asthma_copd_file = config["analysis"].get("asthma_copd_codes_file")
     loinc_file = config["analysis"].get("loinc_codes_file")
+    swisslab_file = config["analysis"].get("swisslab_codes_file")
 
     asthma_codes, copd_codes, exacerbation_codes = load_asthma_copd_codes(asthma_copd_file)
-    eosinophil_loincs, ige_loincs, weight_loincs = load_loinc_groups(loinc_file)
+    eosinophil_loincs, ige_loincs, weight_loincs = load_loinc_groups(
+        loinc_file, extra_filepaths=[swisslab_file] if swisslab_file else None
+    )
 
     logging.info(f"Configured Asthma ICD codes: {len(asthma_codes)}")
     logging.info(f"Configured COPD ICD codes: {len(copd_codes)}")
