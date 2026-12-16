@@ -202,14 +202,16 @@ All results are saved under the `results/` directory:
 | `fhir_eos_durchgaengig_erhoeht_anteil_asthma_50pct_<DATE>.html` | Interactive pie chart: share of persistently elevated patients (Asthma-only, ≥50% threshold)                     |
 | `fhir_eos_durchgaengig_erhoeht_anteil_overlap_50pct_<DATE>.html`| Interactive pie chart: share of persistently elevated patients (Overlap, ≥50% threshold)                         |
 
-### Folder `5_letztvorstellung/` (Auswertung 5: Patient-based – Last Presentation)
+### Folder `5_letztvorstellung/` (Auswertung 5: Patient-based – Last Presentation, Retrospective Max Eos)
+
+Uses each patient's most recent inpatient stay (with historical upgrade of unspecified `COPD J44.8/9` to the most recent prior `J44.0`/`J44.1` stay if available) and assigns the **retrospective maximum Eosinophil value** across all of the patient's stays up to and including the last presentation.
 
 | File                                                                                       | Content                                                                                                                      |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `auswertung5_letztvorstellung.json`                                                       | Descriptive statistics + Kruskal-Wallis p-values + sunburst distribution for last patient admission                          |
-| `auswertung5_letztvorstellung_fhir_boxplot_eos_log_faelle_<DATE>.html`                    | Interactive boxplot: Eosinophils (log scale) at last presentation for the 3 main groups                                      |
-| `auswertung5_letztvorstellung_fhir_boxplot_eos_log_subkategorie_faelle_<DATE>.html`       | Interactive boxplot: Eosinophils by subcategory at last presentation                                                         |
-| `auswertung5_letztvorstellung_fhir_eos_sunburst_subkategorie_combined_faelle_<DATE>.html` | Interactive sunburst chart: Eosinophil status per subcategory at last presentation                                           |
+| `auswertung5_letztvorstellung.json`                                                       | Descriptive statistics + Kruskal-Wallis p-values + sunburst distribution (last stay + retrospective max Eos)                 |
+| `auswertung5_letztvorstellung_fhir_boxplot_eos_log_faelle_<DATE>.html`                    | Interactive boxplot: retrospective max Eosinophils (log scale) at last presentation for the 3 main groups                    |
+| `auswertung5_letztvorstellung_fhir_boxplot_eos_log_subkategorie_faelle_<DATE>.html`       | Interactive boxplot: retrospective max Eosinophils by subcategory at last presentation                                       |
+| `auswertung5_letztvorstellung_fhir_eos_sunburst_subkategorie_combined_faelle_<DATE>.html` | Interactive sunburst chart: retrospective Eosinophil status per subcategory at last presentation                             |
 
 ### Directly in `results/`
 

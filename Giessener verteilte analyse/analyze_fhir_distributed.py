@@ -1097,17 +1097,17 @@ Davon durchgängig erhöht (in >=50% der Messungen > {eos_threshold}): {cons_cou
                 f.write("No patients with Eosinophil measurements.")
 
         # ---------------------------------------------------------------------
-        # AUSWERTUNG 5: Letztvorstellung (Letzte Vorstellung)
+        # AUSWERTUNG 5: Letztvorstellung (Letzte Vorstellung + rückwirkend Max-EOS)
         # ---------------------------------------------------------------------
-        logging.info("  -> Processing Auswertung 5 (Letztvorstellung - Letzte Vorstellung)...")
+        logging.info("  -> Processing Auswertung 5 (Letztvorstellung - rückwirkendes Max-EOS)...")
         
-        # Determine exacerbation / infection stays for historical upgrade
+        # Determine most recent exacerbation / infection stay for historical J44.8/9 upgrade
         exac_stays = df_all_cases_processed[
             df_all_cases_processed['icd_code'].str.startswith('J44.1', na=False) |
             df_all_cases_processed['icd_code'].str.startswith('J44.0', na=False)
         ].sort_values(by=['admission_dt'], ascending=[False]).drop_duplicates(subset=['patient_id'], keep='first')
         
-        exac_stays_lookup = exac_stays.set_index('patient_id')[['admission_dt', 'icd_code']].to_dict('index')
+        exac_stays_lookup = exac_stays.set_index('patient_id')['icd_code'].to_dict()
 
         # Most recent stay (Letztvorstellung) per patient
         df_dedup_letzt = df_all_cases_processed.sort_values(
@@ -1120,8 +1120,7 @@ Davon durchgängig erhöht (in >=50% der Messungen > {eos_threshold}): {cons_cou
             pid = row['patient_id']
             sub = row['Subcategory']
             if sub == "COPD J44.8/9 (Sonstige/Unspez.)" and pid in exac_stays_lookup:
-                upgrade_info = exac_stays_lookup[pid]
-                upg_icd = str(upgrade_info['icd_code'])
+                upg_icd = str(exac_stays_lookup[pid])
                 if upg_icd.startswith('J44.1'):
                     return "COPD J44.1 (Exazerbation)"
                 elif upg_icd.startswith('J44.0'):
@@ -1129,6 +1128,17 @@ Davon durchgängig erhöht (in >=50% der Messungen > {eos_threshold}): {cons_cou
             return sub
 
         df_dedup_letzt['Subcategory'] = df_dedup_letzt.apply(apply_upgrade, axis=1)
+
+        # Assign retrospective maximum EOS across all stays up to (and including) the last stay
+        retrospective_max_eo = (
+            df_all_cases_processed
+            .groupby('patient_id')['max_eo']
+            .max()
+            .rename('retrospective_max_eo')
+        )
+        df_dedup_letzt = df_dedup_letzt.merge(retrospective_max_eo, on='patient_id', how='left')
+        df_dedup_letzt['max_eo'] = df_dedup_letzt['retrospective_max_eo']
+        df_dedup_letzt.drop(columns=['retrospective_max_eo'], inplace=True)
 
         p_val_3g_letzt = safe_kruskal(df_dedup_letzt, 'max_eo', 'Three_Group_Category', exclude_groups=['Andere'])
         p_val_sub_letzt = safe_kruskal(df_dedup_letzt, 'max_eo', 'Subcategory', exclude_groups=['COPD Sonstige', 'Andere'])
