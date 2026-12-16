@@ -217,6 +217,7 @@ Uses each patient's most recent inpatient stay (with historical upgrade of unspe
 
 | File                                   | Content                                                            |
 | -------------------------------------- | ------------------------------------------------------------------ |
+| `encounter_filter_summary.json`      | Summary of inpatient (`IMP`) filtering, `class.code` counts, and primary diagnosis source |
 | `correlation_eos_exacerbations.json` | Pearson correlation: Eosinophils ↔ number of exacerbations (COPD) |
 | `correlation_eos_weight_asthma.json` | Pearson correlation: Eosinophils ↔ body weight (Asthma)           |
 | `correlation_eos_weight_copd.json`   | Pearson correlation: Eosinophils ↔ body weight (COPD)             |

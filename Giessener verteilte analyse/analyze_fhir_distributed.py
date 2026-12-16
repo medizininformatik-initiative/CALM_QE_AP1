@@ -181,14 +181,24 @@ def main():
 
     # Filter strictly to inpatient encounters (FHIR Encounter.class.code == 'IMP')
     inpatient_filter_applied = False
+    total_encounters_before_filter = int(len(encounter))
+    encounters_after_filter = int(len(encounter))
+    excluded_non_inpatient_encounters = 0
+    encounter_class_distribution = {}
     if not encounter.empty:
         if "(1) class.code" in encounter.columns:
-            class_counts = encounter["(1) class.code"].fillna("MISSING").astype(str).str.strip().value_counts().to_dict()
+            class_counts = {
+                str(k): int(v)
+                for k, v in encounter["(1) class.code"].fillna("MISSING").astype(str).str.strip().value_counts().items()
+            }
+            encounter_class_distribution = class_counts
             logging.info(f"  -> Encounter class.code distribution before filter: {class_counts}")
             n_before = len(encounter)
             is_inpatient = encounter["(1) class.code"].astype(str).str.strip().str.upper() == "IMP"
             encounter = encounter[is_inpatient].copy()
             inpatient_filter_applied = True
+            encounters_after_filter = int(len(encounter))
+            excluded_non_inpatient_encounters = int(n_before - len(encounter))
             logging.info(f"  -> Filtered encounter.csv to inpatient (class.code == 'IMP'): kept {len(encounter)} of {n_before} rows.")
         else:
             logging.warning("  WARNING: Column '(1) class.code' not found in encounter.csv – skipping inpatient (IMP) filter.")
@@ -262,10 +272,12 @@ def main():
     logging.info("  -> Extracting primary diagnoses from Encounter (rank = 1)...")
     
     encounter_diag = pd.DataFrame()
+    primary_diagnosis_source = "none"
     if not encounter.empty:
         diag_ref_cols = [c for c in encounter.columns if c.endswith('diagnosis.condition.reference')]
         
         if len(diag_ref_cols) == 0:
+            primary_diagnosis_source = "Condition.category (Hauptdiagnose fallback)"
             # Some sites (e.g. UK Essen/SHIP) do not populate Encounter.diagnosis.
             # There the primary diagnosis is marked on the Condition itself via
             # category (e.g. "DRG-Hauptdiagnose", "Hauptdiagnose/therapie ...").
@@ -292,6 +304,7 @@ def main():
                     encounter_diag['condition_id'] = encounter_diag['condition_ref']
                     logging.info(f"  -> Fallback found {len(encounter_diag)} Hauptdiagnose entries via Condition.category.")
         else:
+            primary_diagnosis_source = "Encounter.diagnosis.rank"
             slot_dfs = []
             for ref_col in diag_ref_cols:
                 rank_col = ref_col.replace('condition.reference', 'rank')
@@ -1198,6 +1211,15 @@ Davon durchgängig erhöht (in >=50% der Messungen > {eos_threshold}): {cons_cou
     # ==============================================================================================================
     logging.info("\n[4/4] Saving results...")
     
+    result_encounter_filter = {
+        "inpatient_filter_applied": inpatient_filter_applied,
+        "primary_diagnosis_source": primary_diagnosis_source,
+        "total_encounters_before_filter": total_encounters_before_filter,
+        "encounters_after_filter": encounters_after_filter,
+        "excluded_non_inpatient_encounters": excluded_non_inpatient_encounters,
+        "encounter_class_distribution_before_filter": encounter_class_distribution,
+    }
+    save_json(result_encounter_filter, os.path.join(OUTPUT_PATH, "encounter_filter_summary.json"))
     save_json(result_correlation, os.path.join(OUTPUT_PATH, "correlation_eos_exacerbations.json"))
     save_json(result_corr_weight_asthma, os.path.join(OUTPUT_PATH, "correlation_eos_weight_asthma.json"))
     save_json(result_corr_weight_copd, os.path.join(OUTPUT_PATH, "correlation_eos_weight_copd.json"))
