@@ -175,9 +175,24 @@ def main():
     logging.info("  -> Loading encounter.csv...")
     encounter = safe_read_csv(
         os.path.join(DATA_PATH, "encounter.csv"),
-        usecols=lambda c: c in {"(1) id", "(1) subject.reference", "(1) period.start", "(1) period.end"} or c.endswith("diagnosis.condition.reference") or c.endswith("diagnosis.rank")
+        usecols=lambda c: c in {"(1) id", "(1) subject.reference", "(1) period.start", "(1) period.end", "(1) class.code"} or c.endswith("diagnosis.condition.reference") or c.endswith("diagnosis.rank")
     )
     logging.info(f"  -> encounter.csv loaded: {len(encounter)} rows.")
+
+    # Filter strictly to inpatient encounters (FHIR Encounter.class.code == 'IMP')
+    inpatient_filter_applied = False
+    if not encounter.empty:
+        if "(1) class.code" in encounter.columns:
+            class_counts = encounter["(1) class.code"].fillna("MISSING").astype(str).str.strip().value_counts().to_dict()
+            logging.info(f"  -> Encounter class.code distribution before filter: {class_counts}")
+            n_before = len(encounter)
+            is_inpatient = encounter["(1) class.code"].astype(str).str.strip().str.upper() == "IMP"
+            encounter = encounter[is_inpatient].copy()
+            inpatient_filter_applied = True
+            logging.info(f"  -> Filtered encounter.csv to inpatient (class.code == 'IMP'): kept {len(encounter)} of {n_before} rows.")
+        else:
+            logging.warning("  WARNING: Column '(1) class.code' not found in encounter.csv – skipping inpatient (IMP) filter.")
+
     logging.info("  -> Core cohort data loaded successfully.")
 
     if condition.empty or observation.empty:
@@ -269,6 +284,11 @@ def main():
                         'rank_value': 1.0,
                     })
                     encounter_diag = encounter_diag[encounter_diag['encounter_id'] != 'nan'].copy()
+                    if inpatient_filter_applied and '(1) id' in encounter.columns:
+                        valid_imp_ids = set(encounter['(1) id'].dropna().astype(str))
+                        n_before_imp = len(encounter_diag)
+                        encounter_diag = encounter_diag[encounter_diag['encounter_id'].isin(valid_imp_ids)].copy()
+                        logging.info(f"  -> Restricted Condition.category fallback to inpatient (IMP) encounters: kept {len(encounter_diag)} of {n_before_imp} entries.")
                     encounter_diag['condition_id'] = encounter_diag['condition_ref']
                     logging.info(f"  -> Fallback found {len(encounter_diag)} Hauptdiagnose entries via Condition.category.")
         else:

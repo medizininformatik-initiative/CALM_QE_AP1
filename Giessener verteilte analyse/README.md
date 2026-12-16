@@ -144,7 +144,7 @@ python analyze_fhir_distributed.py
 
 ### Cohort Definition
 
-- Only patients with **Asthma (J45)** or **COPD (J44)** as a **primary diagnosis** (`rank = 1` in the Encounter resource) are included.
+- Only **inpatient** encounters (`Encounter.class.code = "IMP"`) with **Asthma (J45)** or **COPD (J44)** as a **primary diagnosis** (`rank = 1` in the Encounter resource, or fallback via `Condition.category` containing `"Hauptdiagnose"`) are included.
 - Cases with an admission date before 2018 are excluded.
 - Each patient is assigned to exactly one group:
   - **Asthma-only**: primary Asthma diagnosis, no COPD in the medical history
