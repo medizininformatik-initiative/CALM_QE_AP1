@@ -175,7 +175,7 @@ def main():
     logging.info("  -> Loading encounter.csv...")
     encounter = safe_read_csv(
         os.path.join(DATA_PATH, "encounter.csv"),
-        usecols=lambda c: c in {"(1) id", "(1) subject.reference", "(1) period.start", "(1) period.end", "(1) class.code"} or c.endswith("diagnosis.condition.reference") or c.endswith("diagnosis.rank")
+        usecols=lambda c: c in {"(1) id", "(1) subject.reference", "(1) period.start", "(1) period.end", "(1) class.code"} or c.endswith(") type.coding.code") or c.endswith("diagnosis.condition.reference") or c.endswith("diagnosis.rank")
     )
     logging.info(f"  -> encounter.csv loaded: {len(encounter)} rows.")
 
@@ -185,6 +185,7 @@ def main():
     encounters_after_filter = int(len(encounter))
     excluded_non_inpatient_encounters = 0
     encounter_class_distribution = {}
+    encounter_type_distribution = {}
     if not encounter.empty:
         if "(1) class.code" in encounter.columns:
             class_counts = {
@@ -202,6 +203,22 @@ def main():
             logging.info(f"  -> Filtered encounter.csv to inpatient (class.code == 'IMP'): kept {len(encounter)} of {n_before} rows.")
         else:
             logging.warning("  WARNING: Column '(1) class.code' not found in encounter.csv – skipping inpatient (IMP) filter.")
+
+        # Log Encounter.type.coding.code distribution (e.g. Kontaktebene: einrichtungskontakt / abteilungskontakt)
+        type_code_cols = [c for c in encounter.columns if c.endswith(") type.coding.code")]
+        if type_code_cols and not encounter.empty:
+            type_vals = pd.concat(
+                [encounter[c].dropna().astype(str).str.strip() for c in type_code_cols],
+                ignore_index=True
+            )
+            type_vals = type_vals[type_vals != ""]
+            encounter_type_distribution = {str(k): int(v) for k, v in type_vals.value_counts().items()}
+            n_missing_type = int(encounter[type_code_cols].isna().all(axis=1).sum())
+            if n_missing_type > 0:
+                encounter_type_distribution["MISSING"] = n_missing_type
+            logging.info(f"  -> Encounter type.coding.code (Kontaktebene) distribution: {encounter_type_distribution}")
+        else:
+            logging.info("  -> Column 'type.coding.code' (Kontaktebene) not present in encounter.csv.")
 
     logging.info("  -> Core cohort data loaded successfully.")
 
@@ -1218,6 +1235,7 @@ Davon durchgängig erhöht (in >=50% der Messungen > {eos_threshold}): {cons_cou
         "encounters_after_filter": encounters_after_filter,
         "excluded_non_inpatient_encounters": excluded_non_inpatient_encounters,
         "encounter_class_distribution_before_filter": encounter_class_distribution,
+        "encounter_type_distribution": encounter_type_distribution,
     }
     save_json(result_encounter_filter, os.path.join(OUTPUT_PATH, "encounter_filter_summary.json"))
     save_json(result_correlation, os.path.join(OUTPUT_PATH, "correlation_eos_exacerbations.json"))
